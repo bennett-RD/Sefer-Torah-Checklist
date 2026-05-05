@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Sefer Torah Column Tracker</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f5f2; color: #1a1a1a; padding: 1rem; min-height: 100vh; }
+  h1 { font-size: 20px; font-weight: 500; margin-bottom: 1.25rem; color: #1a1a1a; }
+  .stats-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 1rem; }
+  .stat { background: #fff; border-radius: 10px; padding: 0.75rem 1rem; border: 0.5px solid #e0e0d8; }
+  .stat-label { font-size: 12px; color: #777; margin-bottom: 4px; }
+  .stat-num { font-size: 22px; font-weight: 500; }
+  .progress-bar-wrap { height: 6px; background: #e8e8e4; border-radius: 3px; margin: 0.5rem 0 0.4rem; overflow: hidden; }
+  .progress-bar { height: 100%; border-radius: 3px; background: #639922; transition: width 0.3s; }
+  .prog-label { font-size: 12px; color: #888; margin-bottom: 1rem; }
+  .legend { display: flex; gap: 14px; margin-bottom: 1rem; flex-wrap: wrap; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #666; }
+  .dot { width: 13px; height: 13px; border-radius: 3px; flex-shrink: 0; }
+  .weeks-container { display: flex; flex-direction: column; gap: 0.75rem; }
+  .week-block { border: 0.5px solid #ddddd8; border-radius: 12px; overflow: hidden; background: #fff; }
+  .week-header { display: flex; align-items: center; justify-content: space-between; padding: 9px 14px; background: #f8f8f5; border-bottom: 0.5px solid #ddddd8; cursor: pointer; user-select: none; gap: 8px; }
+  .week-header-left { display: flex; flex-direction: column; gap: 2px; }
+  .week-title { font-size: 13px; font-weight: 500; color: #1a1a1a; }
+  .week-dates { font-size: 11px; color: #999; }
+  .week-meta { font-size: 12px; color: #888; }
+  .week-body { padding: 12px 14px; display: none; }
+  .week-body.open { display: block; }
+  .day-headers { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 5px; }
+  .day-label { font-size: 10px; color: #aaa; text-align: center; text-transform: uppercase; letter-spacing: 0.05em; }
+  .cols-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .col-btn { display: block; width: 100%; padding: 6px 2px; font-size: 12px; font-weight: 500; text-align: center; border-radius: 5px; cursor: pointer; border: 0.5px solid #ddd; background: #fafaf8; color: #999; transition: all 0.12s; font-family: inherit; }
+  .col-btn:hover { border-color: #bbb; background: #f0f0ec; }
+  .col-btn.corrected { background: #EAF3DE; border-color: #639922; color: #3B6D11; }
+  .col-btn.hashem { background: #E6F1FB; border-color: #185FA5; color: #0C447C; }
+  .col-btn.current-wk { background: #FAEEDA; border-color: #BA7517; color: #854F0B; }
+  .w1-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  .w1-note { font-size: 11px; color: #aaa; font-style: italic; margin-bottom: 8px; }
+  .sunday-section { border-top: 0.5px solid #e8e8e4; margin-top: 12px; padding-top: 12px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .sunday-label { font-size: 11px; font-weight: 500; color: #666; }
+  .sunday-input { width: 56px; padding: 5px 6px; font-size: 13px; border: 0.5px solid #ccc; border-radius: 7px; text-align: center; font-family: inherit; background: #fff; color: #1a1a1a; }
+  .sunday-save-btn { padding: 5px 12px; font-size: 12px; border-radius: 7px; border: 0.5px solid #ccc; background: #f0f0ec; color: #333; cursor: pointer; font-family: inherit; }
+  .sunday-save-btn:hover { background: #e8e8e4; }
+  .sunday-display { font-size: 12px; color: #0C447C; }
+  .week-complete-badge { font-size: 11px; padding: 2px 8px; border-radius: 20px; background: #EAF3DE; color: #3B6D11; border: 0.5px solid #639922; white-space: nowrap; }
+  .header-right { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+  @media (max-width: 480px) {
+    .stats-grid { grid-template-columns: repeat(2, 1fr); }
+    .col-btn { font-size: 11px; padding: 5px 1px; }
+    body { padding: 0.75rem; }
+    h1 { font-size: 17px; }
+  }
+</style>
+</head>
+<body>
+
+<h1>📜 Sefer Torah — Column Tracker</h1>
+
+<div class="stats-grid" id="stats"></div>
+<div class="progress-bar-wrap"><div class="progress-bar" id="prog-bar"></div></div>
+<div class="prog-label" id="prog-label"></div>
+
+<div class="legend">
+  <div class="legend-item"><div class="dot" style="background:#EAF3DE;border:0.5px solid #639922"></div> Corrected</div>
+  <div class="legend-item"><div class="dot" style="background:#E6F1FB;border:0.5px solid #185FA5"></div> Hashem's name added</div>
+  <div class="legend-item"><div class="dot" style="background:#FAEEDA;border:0.5px solid #BA7517"></div> This week</div>
+</div>
+
+<div class="weeks-container" id="weeks-container"></div>
+
+<script>
+const TOTAL = 245;
+const DAYS = ['Mon','Tue','Wed','Thu','Fri'];
+
+// Week 2 starts Monday May 5, 2025
+const WEEK2_MON = new Date(2025, 4, 5);
+
+function getWeekMonday(w) {
+  // w=0 is week 1 (pre-done), w=1 is week 2 starting May 5
+  if (w === 0) return new Date(2025, 3, 28); // Apr 28
+  const d = new Date(WEEK2_MON);
+  d.setDate(d.getDate() + (w - 1) * 7);
+  return d;
+}
+
+function fmt(d) {
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function fmtShort(d) {
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem('torah_tracker_standalone');
+    if (raw) return JSON.parse(raw);
+  } catch(e) {}
+  const st = { corrected: {}, hashem: {}, sunday: {} };
+  for (let i = 1; i <= 12; i++) { st.corrected[i] = true; st.hashem[i] = true; }
+  return st;
+}
+
+let state = loadState();
+if (!state.sunday) state.sunday = {};
+
+function saveState() {
+  try { localStorage.setItem('torah_tracker_standalone', JSON.stringify(state)); } catch(e) {}
+}
+
+function numCorrected() { return Object.keys(state.corrected).filter(k => state.corrected[k]).length; }
+function numHashem() { return Object.keys(state.hashem).filter(k => state.hashem[k]).length; }
+
+function renderStats() {
+  const nc = numCorrected(), nh = numHashem(), rem = TOTAL - nc;
+  const pct = Math.round(nc / TOTAL * 100);
+  document.getElementById('stats').innerHTML = `
+    <div class="stat"><div class="stat-label">Corrected</div><div class="stat-num" style="color:#3B6D11">${nc}</div></div>
+    <div class="stat"><div class="stat-label">Hashem's name</div><div class="stat-num" style="color:#0C447C">${nh}</div></div>
+    <div class="stat"><div class="stat-label">Remaining</div><div class="stat-num">${rem}</div></div>
+    <div class="stat"><div class="stat-label">Progress</div><div class="stat-num">${pct}%</div></div>
+  `;
+  document.getElementById('prog-bar').style.width = pct + '%';
+  document.getElementById('prog-label').textContent = `${nc} of ${TOTAL} columns corrected`;
+}
+
+function buildSchedule() {
+  const weeks = [];
+  weeks.push({ type: 'predone', cols: Array.from({length:12}, (_,i) => i+1) });
+  let next = 13;
+  let weekNum = 2;
+  while (next <= TOTAL) {
+    const days = [];
+    for (let d = 0; d < 5; d++) {
+      const cols = [];
+      for (let r = 0; r < 4; r++) {
+        if (next <= TOTAL) cols.push(next++);
+      }
+      if (cols.length) days.push({ name: DAYS[d], cols });
+    }
+    if (days.length) weeks.push({ type: 'normal', days, weekNum });
+    weekNum++;
+  }
+  return weeks;
+}
+
+const SCHEDULE = buildSchedule();
+
+function weekActiveCols(week) {
+  return week.type === 'predone' ? week.cols : week.days.flatMap(d => d.cols);
+}
+
+function isPrevWeekDone(w) {
+  if (w === 0) return true;
+  return weekActiveCols(SCHEDULE[w-1]).every(c => state.corrected[c]);
+}
+
+function renderWeeks() {
+  const container = document.getElementById('weeks-container');
+  container.innerHTML = '';
+
+  SCHEDULE.forEach((week, w) => {
+    const allCols = weekActiveCols(week);
+    const nc = allCols.filter(c => state.corrected[c]).length;
+    const nh = allCols.filter(c => state.hashem[c]).length;
+    const allCorrected = nc === allCols.length;
+    const allHashem = nh === allCols.length;
+    const prevDone = isPrevWeekDone(w);
+    const isCurrent = week.type === 'normal' && prevDone && !allCorrected;
+    const isOpen = w === 0 || isCurrent;
+
+    const colRange = `${allCols[0]}–${allCols[allCols.length-1]}`;
+    const weekLabel = week.type === 'predone' ? 'Week 1' : `Week ${week.weekNum}`;
+    const badge = allHashem ? '<span class="week-complete-badge">✓ Complete</span>' : '';
+    const metaText = week.type === 'predone' ? 'completed' : `${nc}/${allCols.length} corrected${nh > 0 ? ', ' + nh + ' ✡' : ''}`;
+
+    const mon = getWeekMonday(w);
+    const fri = new Date(mon); fri.setDate(fri.getDate() + 4);
+    const sun = new Date(fri); sun.setDate(sun.getDate() + 2);
+    const dateStr = week.type === 'predone'
+      ? `${fmtShort(mon)} – ${fmtShort(fri)} (before tracking)`
+      : `${fmtShort(mon)} – ${fmtShort(fri)}`;
+
+    const wb = document.createElement('div');
+    wb.className = 'week-block';
+    wb.innerHTML = `
+      <div class="week-header" onclick="toggleWeek(${w})">
+        <div class="week-header-left">
+          <span class="week-title">${weekLabel} <span style="font-weight:400;color:#888">cols ${colRange}</span></span>
+          <span class="week-dates">${dateStr}</span>
+        </div>
+        <div class="header-right">
+          ${badge}
+          <span class="week-meta">${metaText}</span>
+          <span style="font-size:11px;color:#aaa">${isOpen ? '▾' : '▸'}</span>
+        </div>
+      </div>
+      <div class="week-body ${isOpen ? 'open' : ''}" id="wbody-${w}"></div>
+    `;
+    container.appendChild(wb);
+
+    const body = wb.querySelector(`#wbody-${w}`);
+
+    if (week.type === 'predone') {
+      const note = document.createElement('div');
+      note.className = 'w1-note';
+      note.textContent = 'Columns 1–12 completed before tracking began';
+      body.appendChild(note);
+      const grid = document.createElement('div');
+      grid.className = 'w1-grid';
+      week.cols.forEach(col => {
+        const btn = document.createElement('button');
+        btn.className = 'col-btn hashem';
+        btn.textContent = col;
+        btn.style.cursor = 'default';
+        btn.style.opacity = '0.65';
+        grid.appendChild(btn);
+      });
+      body.appendChild(grid);
+      return;
+    }
+
+    const headerRow = document.createElement('div');
+    headerRow.className = 'day-headers';
+    for (let i = 0; i < 5; i++) {
+      const lbl = document.createElement('div');
+      lbl.className = 'day-label';
+      lbl.textContent = week.days[i] ? week.days[i].name : '';
+      headerRow.appendChild(lbl);
+    }
+    body.appendChild(headerRow);
+
+    const maxRows = Math.max(...week.days.map(d => d.cols.length));
+    const grid = document.createElement('div');
+    grid.className = 'cols-grid';
+
+    for (let row = 0; row < maxRows; row++) {
+      for (let d = 0; d < 5; d++) {
+        const day = week.days[d];
+        const col = day ? day.cols[row] : undefined;
+        if (!col) { grid.appendChild(document.createElement('div')); continue; }
+        const btn = document.createElement('button');
+        btn.className = 'col-btn' +
+          (state.hashem[col] ? ' hashem' :
+           state.corrected[col] ? ' corrected' :
+           isCurrent ? ' current-wk' : '');
+        btn.textContent = col;
+        btn.onclick = () => toggleCorrected(col);
+        grid.appendChild(btn);
+      }
+    }
+    body.appendChild(grid);
+
+    const savedVal = state.sunday[w] !== undefined ? state.sunday[w] : '';
+    const sunDiv = document.createElement('div');
+    sunDiv.className = 'sunday-section';
+    sunDiv.innerHTML = `
+      <span class="sunday-label">✡ Sun ${fmtShort(sun)} — Hashem's name:</span>
+      <input type="number" class="sunday-input" id="sun-${w}" min="0" max="${allCols.length}" value="${savedVal}" placeholder="0" />
+      <span style="font-size:12px;color:#888">of ${allCols.length}</span>
+      <button class="sunday-save-btn" onclick="saveSunday(${w})">Save</button>
+      <span class="sunday-display" id="sun-display-${w}">${savedVal !== '' ? '— ' + savedVal + ' saved' : ''}</span>
+    `;
+    body.appendChild(sunDiv);
+  });
+}
+
+function toggleCorrected(col) {
+  if (state.corrected[col]) {
+    state.corrected[col] = false;
+    state.hashem[col] = false;
+  } else {
+    state.corrected[col] = true;
+  }
+  saveState();
+  renderStats();
+  renderWeeks();
+  reopenCurrentWeek();
+}
+
+function reopenCurrentWeek() {
+  SCHEDULE.forEach((week, w) => {
+    if (week.type !== 'normal') return;
+    const cols = weekActiveCols(week);
+    if (isPrevWeekDone(w) && !cols.every(c => state.corrected[c])) {
+      const body = document.getElementById(`wbody-${w}`);
+      if (body) body.classList.add('open');
+    }
+  });
+}
+
+function toggleWeek(w) {
+  const body = document.getElementById(`wbody-${w}`);
+  if (body) body.classList.toggle('open');
+}
+
+function saveSunday(w) {
+  const input = document.getElementById(`sun-${w}`);
+  const val = parseInt(input.value);
+  if (isNaN(val) || val < 0) return;
+  state.sunday[w] = val;
+  saveState();
+  const disp = document.getElementById(`sun-display-${w}`);
+  if (disp) disp.textContent = '— ' + val + ' saved';
+}
+
+renderStats();
+renderWeeks();
+</script>
+</body>
+</html>
